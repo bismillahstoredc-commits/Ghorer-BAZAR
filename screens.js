@@ -88,7 +88,7 @@ function productForm(p,cb,pre){
   modal(p?'পণ্য এডিট':'নতুন পণ্য',`<div class="f"><label>নাম *</label><input id="fn" value="${esc(p?.name||'')}"></div>
   <div class="f"><label>বারকোড (স্ক্যানার দিয়ে স্ক্যান করুন, ক্যামেরা ব্যবহার করুন বা টাইপ করুন)</label><div class="row" style="flex-wrap:nowrap"><input id="fbc" value="${esc(p?.barcode??pre?.barcode??'')}" placeholder="বারকোড নম্বর"><button class="btn o s" id="fscan" type="button">📷</button><button class="btn o s" id="fgen" type="button">অটো</button></div></div>
   <div class="f"><label>কার্টুন বারকোড (ঐচ্ছিক — পাইকারী বিক্রয়ের জন্য, একই পণ্যের দ্বিতীয় বারকোড)</label><div class="row" style="flex-wrap:nowrap"><input id="fcb" value="${esc(p?.cartonBarcode??'')}" placeholder="কার্টুনের বারকোড নম্বর"><button class="btn o s" id="fcscan" type="button">📷</button><button class="btn o s" id="fcgen" type="button">অটো</button></div></div>
-  <div class="f"><label>প্রতি কার্টুনে কত পিছ/একক</label><input id="fcq" type="number" step="any" value="${p?.cartonQty||''}" placeholder="যেমন ১২"></div>
+  <div class="f"><label>প্রতি কার্টুন/বস্তায় কত পিস/কেজি</label><input id="fcq" type="number" step="any" value="${p?.cartonQty||''}" placeholder="যেমন ১২"></div>
   <small style="color:var(--m);display:block;margin:-4px 0 8px">কার্টুনের বারকোড স্ক্যান করলে এই সংখ্যক পিছ একসাথে কার্টে যোগ হবে (বিক্রয়ে পাইকারী দামে)। পিছের বারকোড স্ক্যান করলে ১টি করে যোগ হবে।</small>
   <div class="grid g2"><div class="f"><label>ক্যাটাগরি</label><div class="row" style="flex-wrap:nowrap"><select id="fc">${opt('cat',p?.category||'')}</select><button class="btn o s" id="fcn" type="button">+</button></div></div>
   <div class="f"><label>একক</label><div class="row" style="flex-wrap:nowrap"><select id="fu">${opt('unit',defU)}</select><button class="btn o s" id="fun" type="button">+</button></div></div></div>
@@ -105,7 +105,7 @@ function productForm(p,cb,pre){
     $('#fcgen').onclick=()=>{let c;do{c=genBarcode()}while(c===$('#fbc').value.trim());$('#fcb').value=c};
     const plus=(kind,btn,sel)=>{$(btn).onclick=async()=>{const nm=prompt('নতুন '+LK[kind].l+' — নাম লিখুন:');if(!nm)return;const n=await addListName(kind,nm);if(n)$(sel).innerHTML=opt(kind,n)}};
     plus('cat','#fcn','#fc');plus('unit','#fun','#fu');
-    $('#fsv').onclick=async()=>{
+    lotsUI(p);$('#fsv').onclick=async()=>{
       const name=$('#fn').value.trim();if(!name)return toast('নাম দিন','e');
       const bc=$('#fbc').value.trim();
       const cbc=$('#fcb').value.trim(),cq=num($('#fcq').value);
@@ -114,13 +114,13 @@ function productForm(p,cb,pre){
         if(cbc===bc)return toast('কার্টুন বারকোড ও পিছের বারকোড আলাদা হতে হবে','e');
         const dup=live('products').find(x=>x.id!==(p&&p.id)&&((x.barcode||'').trim()===cbc||(x.cartonBarcode||'').trim()===cbc));if(dup)return toast('কার্টুন বারকোডটি আগে থেকেই আছে: '+dup.name,'e');
         if(!(cq>0))return toast('কার্টুন বারকোড দিলে প্রতি কার্টুনে কত পিছ তা দিন','e')}
-      else if(cq>0)return toast('প্রতি কার্টুনের পরিমাণ দিয়েছেন, কিন্তু কার্টুন বারকোড দেননি','e');
+      else if(false)return toast('প্রতি কার্টুনের পরিমাণ দিয়েছেন, কিন্তু কার্টুন বারকোড দেননি','e');
       const ws=num($('#fw').value),wm=num($('#fwm').value);
-      if((ws>0)!==(wm>0))return toast('পাইকারী মূল্য ও সর্বনিম্ন পরিমাণ দুটোই দিন (অথবা দুটোই ০ রাখুন)','e');
+      if((ws>0)!==(wm>0)&&!(cq>0&&ws>0)&&!(wm>0&&num($('#flw').value)>0))return toast('পাইকারী মূল্য ও সর্বনিম্ন পরিমাণ দুটোই দিন (অথবা দুটোই ০ রাখুন)','e');
       const rec=p||{id:uid(),openQty:0,createdAt:Date.now()};
       const want=num($('#fq').value);
       if(p)rec.openQty=num(rec.openQty)+(want-stockOf(p.id));else rec.openQty=want;
-      Object.assign(rec,{name,barcode:bc,cartonBarcode:cbc,cartonQty:cbc?cq:0,category:$('#fc').value.trim(),unit:$('#fu').value.trim()||'pcs',buyPrice:num($('#fb').value),sellPrice:num($('#fs').value),wsPrice:ws,wsMin:wm,low:num($('#fl').value)});
+      Object.assign(rec,{name,barcode:bc,cartonBarcode:cbc,cartonQty:cq,category:$('#fc').value.trim(),unit:$('#fu').value.trim()||'pcs',buyPrice:num($('#fb').value),sellPrice:num($('#fs').value),wsPrice:ws,wsMin:wm,low:num($('#fl').value),lots:readLots(),loosePrice:num($('#flw').value)});
       await save('products',rec);await photoApply(rec.id);closeModal();toast('সেভ হয়েছে','k');cb&&cb(rec);
     };
     if(p&&isOwner())$('#fdel').onclick=async()=>{if(!confirm('ডিলিট করবেন?'))return;await remove('products',p);await imgDel(p.id);closeModal();cb&&cb(null)};
@@ -252,8 +252,13 @@ function paintGrid(){
 function autoPrice(it){ // পরিমাণ অনুযায়ী খুচরা/পাইকারী দাম (হাতে দাম বদলালে আর বদলায় না)
   const T=TYPES[POS.type];if(!T.price||it.manual)return;
   const p=S.products.get(it.pid);if(!p)return;
-  const ws=wsOn(POS.type)&&num(p.wsPrice)>0&&((it.cart&&num(it.qty)>=num(p.cartonQty))||(num(p.wsMin)>0&&num(it.qty)>=num(p.wsMin)));
-  it.price=ws?num(p.wsPrice):num(p[T.price]);it.ws=ws;
+  const loose=!(it.cart&&num(it.qty)>=num(p.cartonQty));const rate=loose&&num(p.loosePrice)>0?num(p.loosePrice):num(p.wsPrice);
+  const ws=wsOn(POS.type)&&rate>0&&((it.cart&&num(it.qty)>=num(p.cartonQty))||(num(p.wsMin)>0&&num(it.qty)>=num(p.wsMin)));
+  it.price=ws?rate:num(p[T.price]);it.ws=ws;
+  // আস্ত কার্টুন/বস্তা কার্টুনের দরে, বাড়তি খোলা অংশ আলাদা দরে; লাইনে গড় দর বসে
+  const cq=num(p.cartonQty),q=num(it.qty),cr=num(p.wsPrice);
+  if(wsOn(POS.type)&&it.cart&&cq>0&&cr>0&&q>cq){const full=Math.floor(q/cq+1e-9)*cq,rem=q-full,lr=num(p.loosePrice)||cr,rp=num(p.wsMin)>0&&rem>=num(p.wsMin)?lr:num(p[T.price]);
+    if(rem>1e-9){it.price=(full*cr+rem*rp)/q}else it.price=cr;it.ws=true}
 }
 function addItem(p,qty,carton){
   const T=TYPES[POS.type];const ex=POS.items.find(i=>i.pid===p.id);

@@ -186,16 +186,67 @@ new MutationObserver(l=>l.forEach(m=>m.type=='characterData'?walk(m.target):m.ad
 const add=()=>{const w=document.getElementById('fw'),q=document.getElementById('fcq'),bc=document.getElementById('fcb');if(!w||!q||!bc||document.getElementById('fct'))return;
  const c=w.cloneNode();c.id='fct';c.value='';w.after(c);
  const label=w.closest('.f').querySelector('label'),old=label.textContent;let on=false;
- const mode=()=>{const now=!!bc.value.trim()&&+q.value>0;
+ const mode=()=>{const now=+q.value>0;
   if(now&&!on)c.value=+w.value>0?Math.round(w.value*q.value*100)/100:'';
   on=now;w.hidden=on;c.hidden=!on;w.style.display=on?'none':'';c.style.display=on?'':'none';
-  label.textContent=on?'পাইকারী দাম (পুরো ১ কার্টুন)':old};
+  label.textContent=on?'পাইকারী দাম (পুরো ১ কার্টুন/বস্তা)':old};
  const calc=()=>{if(on)w.value=c.value===''?0:c.value/q.value};
  c.addEventListener('input',calc);q.addEventListener('input',()=>{mode();calc()});bc.addEventListener('input',()=>{mode();calc()});
  // ক্যামেরা বা অটো বাটনে বারকোড বসলে
  bc.closest('.f').parentElement.addEventListener('click',()=>setTimeout(()=>{mode();calc()},300));mode()};
 new MutationObserver(add).observe(document.body,{childList:true,subtree:true});
 })();
+</script>
+<script>
+// এক পণ্যে একাধিক মেয়াদ (lot): {d:মেয়াদ, q:পিস}
+function lotRow(l){const r=document.createElement('div');r.className='row lotrow';r.style.cssText='flex-wrap:nowrap;margin-bottom:6px';
+ r.innerHTML='<input type="date" class="lotd" aria-label="মেয়াদ শেষের তারিখ"><input type="number" class="lotq" min="0" step="any" placeholder="পিস" aria-label="এই মেয়াদের পরিমাণ"><button type="button" class="btn o">✕</button>';
+ r.children[0].value=l.d||'';r.children[1].value=l.q||'';r.children[2].onclick=()=>r.remove();return r}
+function lotsUI(p){const at=document.getElementById('fsv').closest('.row'),box=document.createElement('div');box.className='f';
+ const lw=document.createElement('div');lw.className='f';lw.innerHTML='<label>খোলা পাইকারী দর, প্রতি কেজি/পিস (খালি রাখলে কার্টুন/বস্তার হিসাবে)</label><input id="flw" type="number" step="any" min="0">';lw.children[1].value=(p&&p.loosePrice)||'';at.before(lw);
+ box.innerHTML='<label>মেয়াদ ও পরিমাণ (একাধিক দেওয়া যাবে)</label><div></div><button type="button" class="btn o">+ মেয়াদ যোগ করুন</button>';
+ const list=box.children[1];((p&&p.lots)||[]).forEach(l=>list.appendChild(lotRow(l)));box.children[2].onclick=()=>list.appendChild(lotRow({}));at.before(box)}
+const readLots=()=>[...document.querySelectorAll('.lotrow')].map(r=>({d:r.children[0].value,q:Number(r.children[1].value)})).filter(l=>l.d&&l.q>0);
+// আগে কেনা (কাছের মেয়াদ) আগে বিক্রি ধরে কোন মেয়াদের কত বাকি
+function lotsLeft(lots,stock){let left=Math.max(0,stock);return[...lots].sort((a,b)=>b.d.localeCompare(a.d)).map(l=>{const q=Math.min(l.q,left);left-=q;return{d:l.d,q}}).filter(l=>l.q>0).reverse()}
+(()=>{
+const rows=()=>live('products').flatMap(p=>lotsLeft(p.lots||[],stockOf(p.id)).map(l=>({n:p.name,...l,days:Math.round((Date.parse(l.d)-Date.parse(new Date().toLocaleDateString('en-CA')))/864e5)}))).sort((a,b)=>a.days-b.days);
+const b=document.createElement('button');b.id='expbtn';b.hidden=true;
+b.style.cssText='position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;background:#093423;color:#fff;border:2px solid #e9a825;border-radius:30px;padding:10px 16px;font-weight:700;cursor:pointer';
+b.onclick=()=>modal('মেয়াদ তালিকা','<table style="width:100%;text-align:left"><tr><th>পণ্য</th><th>মেয়াদ</th><th>বাকি</th><th>অবস্থা</th></tr>'+rows().map(r=>`<tr style="color:${r.days<0?'#c62828':r.days<=30?'#c25e00':'inherit'}"><td>${esc(r.n)}</td><td>${esc(r.d)}</td><td>${r2(r.q)}</td><td>${r.days<0?'মেয়াদ শেষ':r.days+' দিন'}</td></tr>`).join('')+'</table>');
+document.body.appendChild(b);
+setInterval(()=>{try{const all=rows(),n=all.filter(r=>r.days<=30).length;b.hidden=!all.length;b.textContent='⏰ মেয়াদ'+(n?' ('+n+')':'')}catch(e){}},3000);
+})();
+</script>
+<script>
+// কেজি পণ্য বিক্রির সময় ওজন বাছাই
+(()=>{
+const add0=addItem;
+addItem=function(p,qty,carton){
+ const T=TYPES[POS.type];
+ const kg=!!p&&/^(kg|kgs|কেজি)$/i.test((p.unit||'').trim()),cq=p?num(p.cartonQty):0;
+ // পিস পণ্য স্ক্যান করলে সরাসরি যোগ; তালিকা থেকে বাছলে কার্টুন/বস্তা থাকলে জিজ্ঞেস করবে
+ if(!p||carton||T.price!=='sellPrice'||!(kg||(cq>0&&qty===undefined)))return add0(p,qty,carton);
+ document.getElementById('kgbox')?.remove();
+ const type=POS.type,price=num(p.sellPrice),pack=cq*(num(p.wsPrice)||price),o=document.createElement('div');o.id='kgbox';
+ o.style.cssText='position:fixed;inset:0;z-index:10000;background:#0008;display:flex;align-items:center;justify-content:center;padding:12px';
+ o.innerHTML=`<div style="background:#fff;color:#1d2a22;border-radius:20px;padding:16px;width:100%;max-width:380px;max-height:100%;overflow:auto">
+ <h3 style="margin:0 0 4px">${esc(p.name)}</h3><div style="margin-bottom:10px">প্রতি ${kg?'কেজি':'পিস'} ${money(price)}। কতটুকু দিবেন?</div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${(kg?[['২৫০ গ্রাম',.25],['হাফ কেজি',.5],['৭৫০ গ্রাম',.75],['১ কেজি',1],['২ কেজি',2],['৫ কেজি',5],['১০ কেজি',10],['২০ কেজি',20]]:[['১ পিস',1]]).map(([t,v])=>`<button type="button" class="btn" data-w="${v}">${t}<br><small>${money(v*(num(p.wsMin)>0&&v>=num(p.wsMin)&&(num(p.loosePrice)||num(p.wsPrice))||price))}</small></button>`).join('')}</div>
+ ${cq>0?`<div style="margin-top:12px;font-weight:700">কার্টুন / বস্তা (${cq} ${kg?'কেজি':'পিস'}) · ${money(pack)}</div><div style="display:flex;gap:8px;margin-top:6px"><input id="kgn" type="number" min="1" step="1" value="1" aria-label="কয়টি কার্টুন বা বস্তা" style="width:90px"><button type="button" class="btn" id="kgc" style="flex:1">কার্টুন/বস্তা যোগ</button></div>`:''}
+ <div style="display:${kg?'flex':'none'};gap:8px;margin-top:10px"><input id="kgg" type="number" min="1" placeholder="অন্য ওজন (গ্রাম)" aria-label="ওজন গ্রামে" style="flex:1;min-width:0"><button type="button" class="btn" id="kgok">যোগ</button></div>
+ <button type="button" class="btn o" id="kgx" style="width:100%;margin-top:8px">বাতিল</button></div>`;
+ document.body.appendChild(o);
+ const give=(w,c)=>{if(!(w>0))return;o.remove();if(POS.type===type)add0(p,w,c)};
+ o.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.w)give(+b.dataset.w);else if(b.id==='kgc')give(Math.floor(num($('#kgn').value))*cq,true);else if(b.id==='kgok')give(num($('#kgg').value)/1000);else o.remove()};
+ o.querySelector('#kgg').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();give(num(e.target.value)/1000)}};
+};
+})();
+</script>
+<script>
+// পণ্য তালিকায় কার্টুন/বস্তার দামও দেখানো
+new MutationObserver(()=>document.querySelectorAll('#pg [data-pid]:not([data-pk])').forEach(t=>{t.dataset.pk=1;const p=S.products.get(t.dataset.pid);
+ if(p&&num(p.cartonQty)>0)t.insertAdjacentHTML('beforeend',`<div style="font-size:12px;font-weight:700">কার্টুন/বস্তা ${money(num(p.cartonQty)*(num(p.wsPrice)||num(p.sellPrice)))}</div>`)})).observe(document.body,{childList:true,subtree:true});
 </script>
 </body>
 </html>
