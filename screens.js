@@ -243,7 +243,7 @@ function updateBadges(){
 }
 function paintGrid(){
   const T=TYPES[POS.type],q=POS.q.toLowerCase();
-  const rows=live('products').filter(p=>posMatch(p,q)).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,80);
+  const rows=live('products').filter(p=>posMatch(p,q)).sort((a,b)=>a.name.localeCompare(b.name));
   $('#pg').innerHTML=rows.length?rows.map(p=>{const s=stockOf(p.id);const w=wsOn(POS.type)&&num(p.wsPrice)>0&&num(p.wsMin)>0;
     return `<div class="pt" data-pid="${p.id}">${imgTag(p.id,'pth')}<b>${esc(p.name)}</b><span>${T.price?money(p[T.price]):'ফ্রি'}</span>${w?`<small style="color:var(--o)">পাইকারী ${money(p.wsPrice)} (${r2(p.wsMin)}+)</small>`:''}<small class="${s<=0?'low':''}">স্টক: ${r2(s)} ${esc(p.unit||'')}</small></div>`}).join(''):'<div class="empty">কোনো পণ্য নেই — "+ নতুন পণ্য" দিন</div>';
   updateBadges();
@@ -262,7 +262,7 @@ function autoPrice(it){ // পরিমাণ অনুযায়ী খুচ
 }
 function addItem(p,qty,carton){
   const T=TYPES[POS.type];const ex=POS.items.find(i=>i.pid===p.id);
-  if(ex){ex.qty=num(ex.qty)+(qty||1);if(carton){ex.cart=true;ex.cq=num(p.cartonQty)}autoPrice(ex)}
+  if(ex){ex.qty=Math.round((num(ex.qty)+(qty||1))*1e6)/1e6;if(carton){ex.cart=true;ex.cq=num(p.cartonQty)}autoPrice(ex)}
   else{const it={pid:p.id,name:p.name,qty:qty||1,price:T.price?num(p[T.price]):0,cost:num(p.buyPrice)};if(carton){it.cart=true;it.cq=num(p.cartonQty)}autoPrice(it);POS.items.push(it)}
   paintCart();
 }

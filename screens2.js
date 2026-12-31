@@ -2,7 +2,7 @@
 /* ========== products ========== */
 let PQ='';
 SCR.products=()=>{
-  view(`<div class="card"><div class="row sp"><h3 style="margin:0">পণ্য তালিকা</h3><div class="row"><input id="q" placeholder="নাম / বারকোড..." style="width:170px" value="${esc(PQ)}"><button class="btn" id="add">+ নতুন পণ্য</button></div></div></div><div id="pst" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px"></div><div class="card" id="pl"></div>`);
+  view(`<div class="card"><h3 style="margin:0 0 8px">পণ্য তালিকা</h3><div class="row" style="flex-wrap:nowrap"><input id="q" placeholder="নাম / বারকোড..." style="flex:1;min-width:0" value="${esc(PQ)}"><button class="btn" id="add">+ নতুন পণ্য</button></div></div><div id="pst" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px"></div><div class="card" id="pl"></div>`);
   $('#add').onclick=()=>productForm(null,()=>SCR.products());$('#q').oninput=e=>{PQ=e.target.value;paint()};
   function paint(){
     const q=PQ.toLowerCase();let tv=0,ts=0;

@@ -225,16 +225,26 @@ new MutationObserver(add).observe(document.body,{childList:true,subtree:true});
 // এক পণ্যে একাধিক মেয়াদ (lot): {d:মেয়াদ, q:পিস}
 function lotRow(l){const r=document.createElement('div');r.className='row lotrow';r.style.cssText='flex-wrap:nowrap;margin-bottom:6px';
  r.innerHTML='<input type="date" class="lotd" aria-label="মেয়াদ শেষের তারিখ"><input type="number" class="lotq" min="0" step="any" placeholder="পিস" aria-label="এই মেয়াদের পরিমাণ"><button type="button" class="btn o">✕</button>';
- r.children[0].value=l.d||'';r.children[1].value=l.q||'';r.children[2].onclick=()=>r.remove();return r}
+ r.children[0].value=l.d||'';r.children[1].value=l.q||'';if(l.d){r.dataset.t=l.t||0;r.dataset.o=l.d+'|'+l.q}r.children[2].onclick=()=>r.remove();return r}
 function lotsUI(p){const at=document.getElementById('fsv').closest('.row'),box=document.createElement('div');box.className='f';
  const lw=document.createElement('div');lw.className='f';lw.innerHTML='<label>খোলা পাইকারী দর, প্রতি কেজি/পিস (খালি রাখলে কার্টুন/বস্তার হিসাবে)</label><input id="flw" type="number" step="any" min="0">';lw.children[1].value=(p&&p.loosePrice)||'';at.before(lw);
  box.innerHTML='<label>মেয়াদ ও পরিমাণ (একাধিক দেওয়া যাবে)</label><div></div><button type="button" class="btn o">+ মেয়াদ যোগ করুন</button>';
  const list=box.children[1];((p&&p.lots)||[]).forEach(l=>list.appendChild(lotRow(l)));box.children[2].onclick=()=>list.appendChild(lotRow({}));at.before(box)}
-const readLots=()=>[...document.querySelectorAll('.lotrow')].map(r=>({d:r.children[0].value,q:Number(r.children[1].value)})).filter(l=>l.d&&l.q>0);
-// আগে কেনা (কাছের মেয়াদ) আগে বিক্রি ধরে কোন মেয়াদের কত বাকি
-function lotsLeft(lots,stock){let left=Math.max(0,stock);return[...lots].sort((a,b)=>b.d.localeCompare(a.d)).map(l=>{const q=Math.min(l.q,left);left-=q;return{d:l.d,q}}).filter(l=>l.q>0).reverse()}
+const readLots=()=>[...document.querySelectorAll('.lotrow')].map(r=>{const d=r.children[0].value,q=Number(r.children[1].value);
+ return{d,q,t:r.dataset.o===d+'|'+q?Number(r.dataset.t):Date.now()}}).filter(l=>l.d&&l.q>0);
+// লট লেখার পরের বিক্রি কাছের মেয়াদ থেকে আগে কাটে; বিক্রয় ফেরত এলে আবার যোগ হয়। মোট কখনো স্টকের বেশি হবে না।
+function lotsLeft(p){
+ const lots=(p.lots||[]).map(l=>({d:l.d,q:l.q,t:l.t||0,left:l.q})).sort((a,b)=>a.d.localeCompare(b.d));if(!lots.length)return[];
+ live('docs').sort((a,b)=>num(a.createdAt)-num(b.createdAt)).forEach(doc=>{
+  const T=TYPES[doc.type];if(!T||!T.stock||doc.type==='purchase')return;
+  let n=(doc.items||[]).filter(i=>i.pid===p.id).reduce((x,i)=>x+num(i.qty),0);
+  const use=lots.filter(l=>l.t<=num(doc.createdAt));
+  if(T.stock<0)use.forEach(l=>{const k=Math.min(l.left,n);l.left-=k;n-=k});
+  else[...use].reverse().forEach(l=>{const k=Math.min(l.q-l.left,n);l.left+=k;n-=k})});
+ let cap=Math.max(0,stockOf(p.id));
+ return lots.reverse().map(l=>{const q=Math.min(l.left,cap);cap-=q;return{d:l.d,q}}).filter(l=>l.q>1e-9).reverse()}
 (()=>{
-const rows=()=>live('products').flatMap(p=>lotsLeft(p.lots||[],stockOf(p.id)).map(l=>({n:p.name,...l,days:Math.round((Date.parse(l.d)-Date.parse(new Date().toLocaleDateString('en-CA')))/864e5)}))).sort((a,b)=>a.days-b.days);
+const rows=()=>live('products').flatMap(p=>lotsLeft(p).map(l=>({n:p.name,...l,days:Math.round((Date.parse(l.d)-Date.parse(new Date().toLocaleDateString('en-CA')))/864e5)}))).sort((a,b)=>a.days-b.days);
 const b=document.createElement('button');b.id='expbtn';b.hidden=true;
 b.style.cssText='position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;background:#093423;color:#fff;border:2px solid #e9a825;border-radius:30px;padding:10px 16px;font-weight:700;cursor:pointer';
 b.onclick=()=>modal('মেয়াদ তালিকা','<table style="width:100%;text-align:left"><tr><th>পণ্য</th><th>মেয়াদ</th><th>বাকি</th><th>অবস্থা</th></tr>'+rows().map(r=>`<tr style="color:${r.days<0?'#c62828':r.days<=30?'#c25e00':'inherit'}"><td>${esc(r.n)}</td><td>${esc(r.d)}</td><td>${r2(r.q)}</td><td>${r.days<0?'মেয়াদ শেষ':r.days+' দিন'}</td></tr>`).join('')+'</table>');
@@ -278,5 +288,38 @@ addItem=function(p,qty,carton){
 new MutationObserver(()=>document.querySelectorAll('#pg [data-pid]:not([data-pk])').forEach(t=>{t.dataset.pk=1;const p=S.products.get(t.dataset.pid);
  if(p&&num(p.cartonQty)>0)t.insertAdjacentHTML('beforeend',`<div style="font-size:12px;font-weight:700">কার্টুন/বস্তা ${money(num(p.cartonQty)*(num(p.wsPrice)||num(p.sellPrice)))}</div>`)})).observe(document.body,{childList:true,subtree:true});
 </script>
+<script>
+// ইনভয়েস শেয়ার: ছবি (যেকোনো অ্যাপে) ও WhatsApp লেখা
+(()=>{
+const plain=h=>{const d=document.createElement('div');d.innerHTML=String(h??'');return d.textContent.trim()};
+function invText(d){const v=invData(d);return ['*ঘরের বাজার - Ghorer Bazar*',v.title+': '+d.no,d.date?'তারিখ: '+d.date:'',v.p?v.partyLabel+': '+v.p.name:'','----------------',
+ ...v.rows.map(r=>`${r.n}. ${r.name} — ${r.qty} ${r.unit}${r.price===null?'':' = '+money(r.amt)}`),'----------------',
+ ...invSumRows(v).map(r=>plain(r[0])+': '+plain(r[1])),'ধন্যবাদ।'].filter(Boolean).join('\n')}
+function invImage(f){const doc=f.contentDocument,W=f.offsetWidth,H=doc.documentElement.scrollHeight;
+ const c=doc.documentElement.cloneNode(true);c.querySelectorAll('script,link').forEach(x=>x.remove());
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W*2}" height="${H*2}" viewBox="0 0 ${W} ${H}"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(c)}</foreignObject></svg>`;
+ return new Promise((ok,no)=>{const i=new Image();i.onerror=no;i.onload=()=>{const k=document.createElement('canvas');k.width=W*2;k.height=H*2;const x=k.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,k.width,k.height);x.drawImage(i,0,0);try{k.toBlob(b=>b?ok(b):no(),'image/png')}catch(e){no(e)}};i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})}
+const view0=viewDoc;
+viewDoc=function(id){view0(id);const d=S.docs.get(id),bar=document.querySelector('.vbar');if(!d||!bar)return;
+ const row=document.createElement('div');row.className='row';row.style.marginTop='6px';
+ row.innerHTML='<button type="button" class="btn" id="vsh" style="flex:1">📤 শেয়ার</button><button type="button" class="btn gr" id="vwa" style="flex:1">💬 WhatsApp</button>';bar.prepend(row);
+ row.querySelector('#vwa').onclick=()=>{const p=d.partyId?S.parties.get(d.partyId):null;let n=String((p&&p.phone)||'').replace(/[০-৯]/g,c=>'০১২৩৪৫৬৭৮৯'.indexOf(c)).replace(/\D/g,'');
+  if(/^01\d{9}$/.test(n))n='88'+n;else if(/^\d{8}$/.test(n))n='974'+n;window.open('https://wa.me/'+n+'?text='+encodeURIComponent(invText(d)),'_blank','noopener')};
+ row.querySelector('#vsh').onclick=async()=>{let file=null;try{file=new File([await invImage(document.getElementById('vf'))],d.no+'.png',{type:'image/png'})}catch(e){}
+  try{if(file&&navigator.canShare&&navigator.canShare({files:[file]}))return await navigator.share({files:[file],title:d.no});
+   if(!file&&navigator.share)return await navigator.share({title:d.no,text:invText(d)})}catch(e){if(e.name==='AbortError')return}
+  if(file){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();toast('ইনভয়েসের ছবি ডাউনলোড হয়েছে')}
+  else{try{await navigator.clipboard.writeText(invText(d));toast('ইনভয়েস কপি হয়েছে')}catch(e){toast('শেয়ার করা গেল না')}}};
+};
+})();
+</script>
+<style>
+.pg{max-height:60vh}
+.pg .pt{content-visibility:auto;contain-intrinsic-size:auto 90px}
+.pg .pt:has(.qb){content-visibility:visible}
+#main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+.toast{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+body:has(#mw .mo) #lang,body:has(#mw .mo) #expbtn,body:has(#kgbox) #lang,body:has(#kgbox) #expbtn,body:has(#drawer.open) #expbtn{display:none}
+</style>
 </body>
 </html>
