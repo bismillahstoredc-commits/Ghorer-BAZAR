@@ -132,6 +132,30 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);outline:3px sol
 .card:not(.stat):nth-of-type(5n+4){background:#f3e5f5;border:1px solid #8e44ad55;border-top:5px solid #8e44ad}
 .card:not(.stat):nth-of-type(5n+5){background:#e0f7fa;border:1px solid #0097a755;border-top:5px solid #0097a7}
 </style>
+<style>
+/* 3D লেখা: বড় লেখায় গভীর ছায়া, ছোট লেখা মোটা ও পরিষ্কার */
+body{-webkit-font-smoothing:antialiased;font-weight:500}
+h1,h2,h3,.card>b:first-child{color:#093423;font-weight:800;text-shadow:0 1px 0 #c9bd93,0 2px 0 #b5a97f,0 3px 4px #0003}
+.hero,.hero *,.stat,.stat *{font-weight:700;text-shadow:0 1px 1px #0008}
+.stat b,.hero b{font-weight:800;text-shadow:0 1px 0 #0009,0 2px 0 #0007,0 3px 0 #0005,0 5px 8px #0006}
+.stat b,.hero b{font-size:1.25em}
+.stat,.hero{box-shadow:0 6px 0 #0003,0 12px 20px #0004}
+.btn,.drawer .mi,#lang,#expbtn{font-weight:800;text-shadow:0 1px 0 #0005,0 2px 2px #0004}
+.btn.o,#lang,.drawer .mi.on{text-shadow:0 1px 0 #fff,0 2px 1px #0003}
+.btn{box-shadow:0 4px 0 #04190f66,0 7px 10px #0003}.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #04190f66}
+.wm,.wm img,.ac img,img.lg,.top img{filter:drop-shadow(0 2px 0 #0004) drop-shadow(0 5px 6px #0005)}
+@media print{*{text-shadow:none!important;box-shadow:none!important;filter:none!important}}
+</style>
+<style>
+/* উপরের বার: বড় লোগো ও দোকানের নাম */
+.top{min-height:76px}
+.top img:not(.wm img){width:58px;height:58px;background:#fff;border-radius:50%}
+.wm{padding:5px 12px}.wm img{height:40px!important;width:auto!important;max-width:100%!important;border-radius:0;background:none;filter:saturate(1.25) drop-shadow(0 1px 0 #7a0000) drop-shadow(0 3px 3px #0006)}
+/* মেনুর লেখা: ছবির GHORER BAZAR-এর মতো মোটা উঁচু অক্ষর */
+.drawer .mi{font-size:17px;font-weight:800;color:#fff;text-shadow:0 1px 0 #2f6b45,0 2px 0 #1c4a2e,0 3px 0 #0f2f1c,0 5px 6px #0008}
+.drawer .mi.on,.drawer .mi.on:hover{color:#0f3d24;text-shadow:0 1px 0 #fff3c4,0 2px 0 #b9831a,0 4px 5px #0004}
+</style>
+<style>.drawer .ms{color:#ffd978!important;font-size:15px;font-weight:800;opacity:1;text-shadow:0 2px 2px #0008}</style>
 </head>
 <body>
 <div id="splash"><img id="splashimg" alt=""><div class="sp"></div><b id="splashtx">ডাটা লোড হচ্ছে…</b></div>
