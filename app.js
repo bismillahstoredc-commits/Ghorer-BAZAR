@@ -176,7 +176,7 @@ async function boot(){
 }
 window.onSynced=()=>{
   ME=S.users.get(ME&&ME.id)||ME;if(ME&&(ME.del||!ME.active)){localStorage.removeItem('bspro_uid');location.reload();return}
-  $('#tbz').textContent=biz().name||'';applyTopName();
+  $('#tbz').textContent=biz().name||'';applyTopName();buildMenu();
   if(!modalOpen()&&['dash','invoices','parties','products','lowstock','photos','freestock','categories','units','due','expense','cash'].includes(CUR.r))go(CUR.r,CUR.a);
   toast('নতুন তথ্য সিঙ্ক হয়েছে','k');
 };
@@ -190,7 +190,8 @@ window.addEventListener('error',e=>console.error(e.message));
 SCR.settings=()=>{
   if(!isOwner())return go('dash');
   const b=biz();
-  view(`<div class="card"><h3>ব্যবসার প্রোফাইল</h3>${b.logo?`<img src="${b.logo}" style="height:60px;margin-bottom:8px;border-radius:8px"><br>`:''}
+  view(`<div class="card"><h3>মালিকের ছবি</h3>${ME.photo?`<img src="${esc(ME.photo)}" alt="" style="width:80px;height:80px;border-radius:50%;object-fit:cover;margin-bottom:8px;display:block">`:''}<div class="f"><input type="file" id="oph" accept="image/*" aria-label="মালিকের ছবি বাছুন"></div>${ME.photo?'<button type="button" class="btn o s" id="ophx">ছবি সরান</button>':''}</div>
+  <div class="card"><h3>ব্যবসার প্রোফাইল</h3>${b.logo?`<img src="${b.logo}" style="height:60px;margin-bottom:8px;border-radius:8px"><br>`:''}
   <div class="grid g2"><div class="f"><label>ব্যবসার নাম</label><input id="bn" value="${esc(b.name||'')}"></div><div class="f"><label>ফোন</label><input id="bp" value="${esc(b.phone||'')}"></div></div>
   <div class="f"><label>ঠিকানা</label><input id="ba" value="${esc(b.address||'')}"></div><div class="f"><label>ইনভয়েসের নিচের লেখা</label><input id="bf" value="${esc(b.footer||'')}"></div>
   <div class="grid g2"><div class="f"><label>শুরুর ক্যাশ ব্যালেন্স</label><input id="oc" type="number" value="${num(b.openCash)}"></div><div class="f"><label>শুরুর ব্যাংক ব্যালেন্স</label><input id="ob" type="number" value="${num(b.openBank)}"></div></div>
@@ -208,6 +209,9 @@ SCR.settings=()=>{
   <div class="grid g2"><div class="f"><label>GitHub ইউজারনেম</label><input id="go1" value="${esc(SYNC.owner)}"></div><div class="f"><label>Repository (প্রাইভেট)</label><input id="gr" value="${esc(SYNC.repo)}"></div><div class="f"><label>ব্রাঞ্চ</label><input id="gb" value="${esc(SYNC.branch||'main')}"></div><div class="f"><label>অ্যাক্সেস টোকেন</label><input id="gt" type="password" value="${esc(SYNC.token)}"></div></div>
   <div class="row"><button class="btn" id="gsv">সংযোগ পরীক্ষা ও সেভ</button><button class="btn gr" id="gsy">এখনই সিঙ্ক</button><button class="btn o" id="gall">সব ডেটা আপলোড</button></div><p id="gst" style="font-size:13px;color:var(--m)">${SYNC.last?'সর্বশেষ সিঙ্ক: '+new Date(SYNC.last).toLocaleString():''}</p></div>
   <div class="card"><h3>ব্যাকআপ ও স্টোরেজ</h3><div class="row"><button class="btn" id="ex">ব্যাকআপ ডাউনলোড (JSON)</button><label class="btn o" style="margin:0">ব্যাকআপ ফাইল থেকে ফিরিয়ে আনুন<input type="file" id="im" accept=".json" hidden></label></div><p id="stg" style="font-size:13px;color:var(--m)"></p></div>`);
+  const setPhoto=async v=>{const u={...S.users.get(ME.id)};if(v)u.photo=v;else delete u.photo;ME=u;await save('users',u);buildMenu();toast('সেভ হয়েছে','k');SCR.settings()};
+  $('#oph').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await setPhoto(await shrink(f))}catch(x){toast('ছবিটি নেওয়া গেল না','e')}};
+  if($('#ophx'))$('#ophx').onclick=()=>setPhoto('');
   $('#bd').value=b.design||'t80';nfBind(b);$('#bso').value=b.sigOff?'1':'';$('#bap').value=b.autoPrint?'1':'';
   $('#bsv').onclick=async()=>{const rec={...biz(),name:$('#bn').value.trim(),phone:$('#bp').value.trim(),address:$('#ba').value.trim(),footer:$('#bf').value.trim(),openCash:num($('#oc').value),openBank:num($('#ob').value),design:$('#bd').value,autoPrint:$('#bap').value?1:0,...nfRead()};
     const f=$('#bl').files[0];if(f)rec.logo=await shrink(f);rec.sigText=$('#bst').value.trim()||'GHORER BAZAR';rec.sigOff=$('#bso').value?1:0;const sf=$('#bsi').files[0];if(sf)rec.sigImg=await shrink(sf);else if($('#bsr')&&$('#bsr').checked)delete rec.sigImg;await save('meta',rec);$('#tbz').textContent=rec.name;applyTopName();toast('সেভ হয়েছে','k');SCR.settings()};

@@ -12,7 +12,7 @@ const MENU=[
 ];
 let CUR={r:'dash',a:null};
 function buildMenu(){
-  $('#drawer').innerHTML=`<div class="dh"><img src="${LOGO_URI}" alt=""><div><b>${esc(ME.name)}</b><small>${ME.role==='owner'?'মালিক':'স্টাফ'}</small></div></div>`+
+  $('#drawer').innerHTML=`<div class="dh"><img src="${esc((live('users').find(u=>u.role==='owner'&&u.id===ME.id)||{}).photo||LOGO_URI)}" alt="" style="object-fit:cover;${ME.photo?'border-radius:50%;width:52px;height:52px':''}"><div><b>${esc(ME.name)}</b><small>${ME.role==='owner'?'মালিক':'স্টাফ'}</small></div></div>`+
    MENU.map(m=>m.length===1?`<div class="ms">${m[0]}</div>`:(m[3]==='owner'&&!isOwner()?'':`<div class="mi" data-r="${m[0]}"><span>${m[1]}</span>${m[2]}</div>`)).join('')+
    `<div class="mi" id="inst" data-r="install" style="display:none"><span>📲</span>অ্যাপ ইনস্টল করুন</div><div class="mi" data-r="logout"><span>🚪</span>লগআউট</div>`+`<div class="brandft"><span class="sgf">GHORER BAZAR</span><small>GHORER BAZAR V-2.0</small></div>`;
   if(window.refreshInstall)refreshInstall();
